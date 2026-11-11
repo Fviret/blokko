@@ -1,0 +1,28 @@
+{
+  "name": "blokko",
+  "version": "1.9.0",
+  "private": true,
+  "description": "Blokko — puzzle de blocs mobile",
+  "scripts": {
+    "web": "node scripts/build-web.mjs",
+    "sync": "npm run web && npx cap sync android",
+    "apk": "npm run check && npm run sync && node scripts/build-apk.mjs",
+    "test": "node --test tests/",
+    "lint": "eslint .",
+    "check": "npm run lint && npm test"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.0",
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

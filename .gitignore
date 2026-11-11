@@ -1,0 +1,17 @@
+# Dépendances et fichiers générés
+node_modules/
+www/
+*.apk
+*.aab
+
+# Projet Android : fichiers de compilation et chemins locaux
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+android/app/src/main/assets/public/
+
+# Outils locaux
+.claude/
+.DS_Store

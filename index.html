@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#151b46">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Blokko</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-512.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="style-bevel">
+  <div id="app">
+    <header class="top">
+      <div class="best">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-1.5-10-5 4L12 5l-2.5 7-5-4z" fill="currentColor"/></svg>
+        <span id="best">0</span>
+      </div>
+      <div class="mid">
+        <h1 id="title">Blokko</h1>
+        <div id="level" class="level">
+          <span class="lv-num"></span><span class="lv-name"></span><span class="lv-pips"></span>
+        </div>
+      </div>
+      <button id="btn-settings" class="icon-btn" aria-label="Réglages">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.4h-4l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+    </header>
+
+    <div class="score-wrap">
+      <div id="score">0</div>
+      <div id="combo-box"><span id="combo"></span><div id="combo-gauge"><i></i></div></div>
+      <div id="round"></div>
+    </div>
+
+    <main class="stage">
+      <div id="board"></div>
+    </main>
+
+    <div id="tray"></div>
+  </div>
+
+  <div id="fx"></div>
+  <div id="toast"></div>
+
+  <!-- Réglages -->
+  <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="sheet" id="settings-sheet">
+      <!-- En-tête fixe : glisser vers le bas pour fermer, ou toucher la croix -->
+      <div class="sheet-head" id="settings-head">
+        <i class="grab" aria-hidden="true"></i>
+        <h2 id="settings-title">Réglages</h2>
+        <button id="btn-x" class="icon-btn close-x" aria-label="Fermer les réglages">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>
+        </button>
+      </div>
+      <section>
+        <h3>Thème</h3>
+        <div id="theme-list" class="themes"></div>
+      </section>
+      <section>
+        <h3>Style des blocs</h3>
+        <div id="style-list" class="seg"></div>
+      </section>
+      <section>
+        <h3>Graphismes</h3>
+        <div id="quality-list" class="seg"></div>
+        <div id="quality-hint" class="seg-hint"></div>
+      </section>
+      <section id="start-section">
+        <h3>Grille de départ <small>(prochaine partie)</small></h3>
+        <div id="start-list" class="seg"></div>
+      </section>
+      <section id="fill-section">
+        <h3>Remplissage de départ</h3>
+        <div id="fill-list" class="seg"></div>
+      </section>
+      <section id="level-section">
+        <h3>Niveau de départ <small>(prochaine partie)</small></h3>
+        <div id="startlevel-list" class="seg levels"></div>
+        <div id="startlevel-name" class="seg-hint"></div>
+      </section>
+      <section id="break-section">
+        <h3>Rappel de pause <small>(temps passé dans l'app)</small></h3>
+        <div id="break-list" class="seg"></div>
+        <div id="break-session" class="seg-hint"></div>
+      </section>
+      <section>
+        <h3>Taille de grille <small>(relance la partie)</small></h3>
+        <div id="size-list" class="seg"></div>
+      </section>
+      <section class="toggles">
+        <label class="toggle"><span>Son</span><input type="checkbox" id="opt-sound"><i></i></label>
+        <label class="toggle"><span>Musique</span><input type="checkbox" id="opt-music"><i></i></label>
+        <label class="toggle"><span>Vibrations</span><input type="checkbox" id="opt-haptics"><i></i></label>
+        <label class="toggle"><span>Textures des blocs</span><input type="checkbox" id="opt-textures"><i></i></label>
+      </section>
+      <section>
+        <label class="toggle"><span>Bonus surprises</span><input type="checkbox" id="opt-fun"><i></i></label>
+        <ul id="fun-legend" class="fun-legend"></ul>
+      </section>
+      <div class="actions">
+        <button id="btn-restart" class="btn ghost">Nouvelle partie</button>
+        <button id="btn-close" class="btn">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fin de partie -->
+  <div id="modal-over" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="sheet center">
+      <h2 id="over-title">Plus de place !</h2>
+      <div class="over-score" id="over-score">0</div>
+      <div class="over-record" id="over-record"></div>
+      <div class="over-level" id="over-level"></div>
+      <button id="btn-again" class="btn big">Rejouer</button>
+    </div>
+  </div>
+
+  <!-- Rappel du temps de jeu -->
+  <div id="modal-break" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="break-title">
+    <div class="sheet center">
+      <div class="break-icon" aria-hidden="true">⏱</div>
+      <h2 id="break-title"></h2>
+      <p id="break-text" class="break-text"></p>
+      <p id="break-stats" class="break-stats"></p>
+      <div class="actions">
+        <button id="btn-break-continue" class="btn ghost"></button>
+        <button id="btn-break-pause" class="btn"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Limite du jour atteinte -->
+  <div id="modal-limit" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="limit-title">
+    <div class="sheet center">
+      <div class="break-icon" aria-hidden="true">🌙</div>
+      <h2 id="limit-title"></h2>
+      <p id="limit-text" class="break-text"></p>
+      <p id="limit-back" class="break-stats"></p>
+      <button id="btn-sudoku" class="btn big"></button>
+    </div>
+  </div>
+
+  <!-- Sudoku -->
+  <div id="sudoku" class="sudoku hidden" role="dialog" aria-modal="true" aria-labelledby="sdk-title">
+    <div class="sdk-head">
+      <button id="sdk-back" class="close-x" aria-label="Retour">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="sdk-title"><b id="sdk-title"></b><span id="sdk-info"></span></div>
+      <button id="sdk-new" class="btn ghost sdk-new"></button>
+    </div>
+    <div id="sdk-levels" class="seg"></div>
+    <div id="sdk-grid" class="sdk-grid"></div>
+    <div id="sdk-win" class="sdk-win hidden"></div>
+    <div class="sdk-tools">
+      <button id="sdk-notes" class="btn ghost"></button>
+      <button id="sdk-erase" class="btn ghost"></button>
+    </div>
+    <div id="sdk-pad" class="sdk-pad"></div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="logic.js"></script>
+  <script src="sudoku.js"></script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
