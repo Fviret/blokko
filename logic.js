@@ -498,6 +498,37 @@
   }
   const playedToday = (rec, day) => (rec && rec.day === day ? rec.ms : 0);
 
+  /* ---------------------- Annuler le dernier coup ------------------- */
+  // Garde l'état d'avant le dernier coup. Une seule annulation par tour
+  // (1 tour = 1 lot de pièces) : un coup appartient au tour où il a été joué,
+  // même s'il a terminé le lot. Rejouer le même coup redonne le même lot.
+  function createUndo() {
+    const clone = (x) => JSON.parse(JSON.stringify(x));
+    let last = null, usedRound = null, lot = null;
+    return {
+      canUndo: () => last != null,
+      // Tour où l'annulation a déjà servi (sauvegardé avec la partie)
+      usedRound: () => usedRound,
+      reset(used = null) { last = null; lot = null; usedRound = used; },
+      // Avant chaque coup
+      record(state) { last = state.round === usedRound ? null : clone(state); },
+      // Rend l'état d'avant le coup ; `now` = état actuel, dont on retient le lot s'il est nouveau
+      undo(now) {
+        if (!last) return null;
+        const prev = last;
+        last = null;
+        usedRound = prev.round;
+        lot = now.round > prev.round ? clone({ board: now.board, round: now.round, tray: now.tray, challenge: now.challenge }) : null;
+        return prev;
+      },
+      // Lot déjà tiré pour cette grille à ce tour, ou null
+      knownLot(board, round) {
+        if (!lot || lot.round !== round || JSON.stringify(lot.board) !== JSON.stringify(board)) return null;
+        return clone({ tray: lot.tray, challenge: lot.challenge });
+      },
+    };
+  }
+
   /* ------------------------- Sauvegarde valide --------------------- */
   // Vérifie qu'une partie sauvegardée est cohérente avant de la reprendre
   // (sauvegarde coupée, ancienne version, modification manuelle...)
@@ -533,6 +564,6 @@
     toGrid, fitsG, anyFitG, placeG, solve, countSolutions, replaySolution, buildSolvableShapes,
     symmetries, isSnugFit, monoLineCount, goldCount,
     moveScore, nextCombo, prefillBoard, isValidSave, seededRng,
-    resolveMove, isChallengeRound, isGameOver, finishRound, generateShapes, buildBags, pickTexture, createSessionClock, dayKey, addPlayTime, playedToday,
+    resolveMove, isChallengeRound, isGameOver, finishRound, generateShapes, buildBags, pickTexture, createUndo, createSessionClock, dayKey, addPlayTime, playedToday,
   };
 });

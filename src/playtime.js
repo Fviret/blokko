@@ -146,6 +146,13 @@ export function createPlayTime(ctx) {
       check();
     },
     addPoints(points) { stats.points += points; },
+    // Coup annulé : retiré du bilan de la session
+    undoMove(lines, points) {
+      stats.moves = Math.max(0, stats.moves - 1);
+      stats.lines = Math.max(0, stats.lines - lines);
+      stats.points = Math.max(0, stats.points - points);
+      lastMoveAt = t();
+    },
     sessionMs: () => clock.activeMs(t()),
     todayMs: playedMs,
     setEvery(min) { settings.breakEvery = min; clock.setEvery(min * MIN, t()); },

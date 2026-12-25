@@ -222,3 +222,45 @@ test('temps de jeu : changer l\'intervalle ne déclenche pas de rappel rétroact
   ck.setEvery(0, 30 * MIN);
   assert.equal(ck.dueReminder(300 * MIN), 0, 'rappels désactivés');
 });
+
+test('annuler : un seul coup en arrière, état d\'avant rendu intact', () => {
+  const u = L.createUndo();
+  assert.equal(u.undo({}), null, 'rien à annuler au départ');
+  const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+  for (let c = 0; c < 7; c++) board[0][c] = 1;
+  const tray = [{ cells: [[0, 0]], w: 1, h: 1, color: 2 }, null, null];
+  const before = { board, tray, score: 50, combo: 1, movesSinceClear: 0, round: 3 };
+  const copy = JSON.parse(JSON.stringify(before));
+  u.record(before);
+  const res = L.resolveMove(board, tray[0], 0, 7, { combo: 1, movesSinceClear: 0 }, fullRules(1));
+  assert.equal(res.lines, 1);
+  tray[0] = null;
+  assert.deepEqual(u.undo({ board: res.board, tray, round: 3 }), copy);
+  assert.equal(u.canUndo(), false, 'pas deux annulations de suite');
+});
+
+test('annuler : une seule fois par tour, même pour le coup qui termine le lot', () => {
+  const u = L.createUndo();
+  const at = (round) => ({ board: [[round]], tray: [], round });
+  u.record(at(5)); assert.ok(u.undo(at(5)));
+  u.record(at(5)); assert.equal(u.canUndo(), false, 'déjà utilisée pendant ce tour');
+  u.record(at(6)); assert.equal(u.canUndo(), true, 'de nouveau possible au tour suivant');
+  // Coup qui termine le lot 6 : il compte pour le tour 6, pas pour le 7
+  assert.ok(u.undo(at(7)));
+  u.record(at(6)); assert.equal(u.canUndo(), false);
+  u.record(at(7)); assert.equal(u.canUndo(), true);
+  // Partie reprise après relance
+  u.reset(7); u.record(at(7)); assert.equal(u.canUndo(), false);
+  u.reset(); u.record(at(7)); assert.equal(u.canUndo(), true, 'nouvelle partie');
+});
+
+test('annuler : rejouer le même coup redonne le même lot', () => {
+  const u = L.createUndo();
+  const A = { board: [[0, 1]], tray: ['a'], round: 6, challenge: true };
+  u.record({ board: [[0, null]], tray: [], round: 5 });
+  u.undo(A);
+  u.record({ board: [[0, null]], tray: [], round: 5 });
+  assert.deepEqual(u.knownLot(A.board, 6), { tray: ['a'], challenge: true });
+  assert.equal(u.knownLot([[1, 1]], 6), null, 'autre grille : nouveau lot');
+  assert.equal(u.knownLot(A.board, 7), null, 'autre tour : nouveau lot');
+});

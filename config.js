@@ -245,6 +245,8 @@ window.GAME_CONFIG = {
     newRecord: "Nouveau record !",
     best: "Record",
     playAgain: "Rejouer",
+    undo: "Annuler le dernier coup",
+    undone: "Coup annulé",
     round: "Tour",
     challengeIn: "Défi dans",
     challengeNext: "Défi au prochain tour !",

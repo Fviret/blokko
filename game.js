@@ -50,6 +50,9 @@ let best = store.get('best', 0);
 let bestLevel = store.get('bestLevel', 0);
 let bag = [], challengeBag = [];
 let busy = false; // vrai pendant la préparation d'un nouveau lot (une image)
+const undo = L.createUndo(); // état d'avant le dernier coup
+let turnTimers = []; // annonces et effets différés du dernier coup (arrêtés si on l'annule)
+const later = (fn, ms) => { turnTimers.push(setTimeout(fn, ms)); };
 const clearing = new Map(); // "r,c" -> { color, id } pendant l'animation d'effacement
 let clearId = 0;
 const justPlaced = new Set(); // cases qui jouent l'animation « pop » de pose
@@ -85,6 +88,9 @@ function makePiece(usedColors, s) {
 // Nouveau lot : toujours faisable, calcul limité dans le temps (voir logic.generateShapes)
 function generateTray() {
   round += 1;
+  // Même coup rejoué après une annulation : même lot
+  const known = undo.knownLot(board, round);
+  if (known) { tray = known.tray; challenge = known.challenge; return; }
   const lv = lvl(), ch = CFG.challenge || {};
   const gen = L.generateShapes({
     g: L.toGrid(board), N, bag, challengeBag, trayCount: CFG.trayCount,
@@ -293,6 +299,8 @@ function place(i, r0, c0) {
   const p = tray[i];
   const res = L.resolveMove(board, p, r0, c0, { combo, movesSinceClear }, rules());
   const m = measure();
+  undo.record({ board, tray, score, combo, movesSinceClear, round, challenge, level, texture, best, bestLevel, lines: res.lines });
+  turnTimers = [];
   tray[i] = null;
   board = res.board;
   combo = res.combo;
@@ -343,7 +351,7 @@ function place(i, r0, c0) {
   // demande d'attendre une image, le temps de le préparer.
   const refill = tray.every((x) => x == null);
   if (refill) busy = true;
-  requestAnimationFrame(() => setTimeout(() => { finishTurn(res.lines, refill); busy = false; playTime.afterMove(res.lines, res.gained); }, 0));
+  requestAnimationFrame(() => setTimeout(() => { finishTurn(res.lines, refill); busy = false; renderUndo(); playTime.afterMove(res.lines, res.gained); }, 0));
 }
 
 // Fin du tour, exécutée après l'affichage de la pièce posée
@@ -357,22 +365,58 @@ function finishTurn(lines, refill) {
       if (score > best) { best = score; store.set('best', best); }
       renderScore(true);
       const t0 = lines ? 700 : 0;
-      setTimeout(() => toast(T.challengeDone + (fin.bonus ? ` +${fin.bonus}` : ''), true), t0);
+      later(() => toast(T.challengeDone + (fin.bonus ? ` +${fin.bonus}` : ''), true), t0);
       sfx.clear(4, 4);
       if (fin.levelUp) {
         level = fin.level;
         if (level > bestLevel) { bestLevel = level; store.set('bestLevel', bestLevel); }
         buildBags();
-        setTimeout(levelUpFx, t0 + 1200);
+        later(levelUpFx, t0 + 1200);
       }
     }
     generateTray();
     spawn = true;
-    if (challenge) setTimeout(() => { toast(T.challenge, true); sfx.challenge(); buzz([30, 40, 30]); }, lines ? 700 : 300);
+    if (challenge) later(() => { toast(T.challenge, true); sfx.challenge(); buzz([30, 40, 30]); }, lines ? 700 : 300);
   }
   renderTray(spawn);
   if (L.isGameOver(board, tray)) endGame();
   else saveGame();
+}
+
+/* ======================== Annuler le dernier coup ======================== */
+const undoBtn = $('#btn-undo'), overUndoBtn = $('#btn-over-undo');
+const canUndo = () => undo.canUndo() && !busy && drag.index < 0 && !playTime.isLocked();
+function renderUndo() {
+  undoBtn.disabled = !undo.canUndo();
+  overUndoBtn.hidden = !undo.canUndo();
+}
+function undoMove() {
+  if (!canUndo()) return;
+  const points = score, s = undo.undo({ board, tray, round, challenge });
+  turnTimers.forEach(clearTimeout);
+  turnTimers = [];
+  toastQ.length = 0;
+  ({ board, tray, score, combo, movesSinceClear, round, challenge, level, texture } = s);
+  // Un record battu par le coup annulé ne compte pas
+  if (best !== s.best) { best = s.best; store.set('best', best); }
+  if (bestLevel !== s.bestLevel) { bestLevel = s.bestLevel; store.set('bestLevel', bestLevel); }
+  gameOver = false;
+  $('#modal-over').classList.add('hidden');
+  clearing.clear();
+  justPlaced.clear();
+  buildBags();
+  applyTexture();
+  paint();
+  renderTray(false);
+  renderScore(false);
+  renderCombo();
+  renderLevel(false);
+  renderUndo();
+  playTime.undoMove(s.lines, points - score);
+  saveGame();
+  toast(T.undone);
+  sfx.pick();
+  buzz(HAP.pickup);
 }
 
 function levelUpFx() {
@@ -390,7 +434,7 @@ function levelUpFx() {
 
 /* ================================ Partie ================================ */
 function saveGame() {
-  store.set('game', { N, board, tray, score, combo, movesSinceClear, bestAtStart, round, challenge, level, texture });
+  store.set('game', { N, board, tray, score, combo, movesSinceClear, bestAtStart, round, challenge, level, texture, undoUsed: undo.usedRound() });
 }
 
 function shouldPrefill() {
@@ -414,6 +458,10 @@ function newGame() {
     }
   }
   score = 0; combo = 0; movesSinceClear = 0; gameOver = false; bestAtStart = best; round = 0; lastCombo = 0; challenge = false;
+  undo.reset();
+  turnTimers.forEach(clearTimeout);
+  turnTimers = [];
+  renderUndo();
   newTexture();
   applyTexture();
   clearing.clear();
@@ -438,6 +486,8 @@ function resume() {
   board = g.board; tray = g.tray; score = g.score | 0; combo = g.combo | 0; movesSinceClear = g.movesSinceClear | 0;
   bestAtStart = g.bestAtStart ?? best;
   round = g.round | 0; challenge = !!g.challenge;
+  undo.reset(g.undoUsed ?? null); // déjà annulé pendant ce tour : reste vrai après relance
+  renderUndo();
   level = Math.min(LEVELS.length - 1, g.level | 0);
   texture = TEX.list[g.texture] ? g.texture : null;
   if (!texture) newTexture();
@@ -461,7 +511,8 @@ function endGame() {
   music.stop(0.6);
   store.del('game');
   const isRecord = score > bestAtStart;
-  setTimeout(() => {
+  renderUndo();
+  later(() => {
     sfx.over();
     buzz([40, 60, 80]);
     $('#over-title').textContent = T.gameOver;
@@ -546,6 +597,10 @@ const settingsUI = createSettingsUI({
 });
 $('#btn-again').onclick = () => newGame();
 $('#btn-again').textContent = T.playAgain;
+undoBtn.onclick = undoMove;
+undoBtn.setAttribute('aria-label', T.undo);
+overUndoBtn.onclick = undoMove;
+overUndoBtn.textContent = T.undo;
 
 /* ====================== Système : retour, fond, musique ====================== */
 // Bouton retour Android : ferme ce qui est ouvert, puis met l'app en arrière-plan (partie sauvegardée)
