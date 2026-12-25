@@ -17,6 +17,7 @@ import { createDrag } from './src/drag.js';
 import { createSettingsUI } from './src/settings-ui.js';
 import { createPlayTime } from './src/playtime.js';
 import { createSudoku } from './src/sudoku-ui.js';
+import { deviceName, deviceProfile } from './src/device.js';
 
 const CFG = window.GAME_CONFIG;
 const L = window.BlokkoLogic;
@@ -36,8 +37,24 @@ const reduceMotion = () => !!(reduceMotionMq && reduceMotionMq.matches);
 const { HAP, buzz, buzzLines } = createHaptics(settings, CFG.haptics);
 const quality = createQuality({ settings, store, cfg: CFG.quality, onChange: () => applyQuality() });
 const isLite = () => quality.isLite();
+const device = deviceProfile(CFG.devices, deviceName()); // règles propres au téléphone, ou null
 const boardEl = $('#board');
-const fx = createFx({ boardEl, isLite, reduceMotion, cfg: CFG.effects });
+
+// Relance une animation CSS. Les demandes d'un même coup sont regroupées :
+// un seul recalcul de mise en page au lieu d'un par élément.
+let replayQ = [];
+function replay(el, cls, ...others) {
+  el.classList.remove(cls, ...others);
+  if (!replayQ.length) queueMicrotask(() => {
+    const q = replayQ;
+    replayQ = [];
+    void document.body.offsetWidth;
+    q.forEach(([e, c]) => e.classList.add(c));
+  });
+  replayQ = replayQ.filter(([e]) => e !== el);
+  replayQ.push([el, cls]);
+}
+const fx = createFx({ boardEl, isLite, reduceMotion, replay, cfg: CFG.effects });
 const { prewarm, sfx, music } = createAudio({ settings, isLite, cfg: CFG.music });
 
 /* ================================= État ================================= */
@@ -181,9 +198,16 @@ function trayCellSize() {
   return Math.max(8, Math.floor(Math.min(m.cell * 0.6, (sw - 10) / 4 - 2, (sh - 10) / 4 - 2)));
 }
 
-function renderTray(spawn) {
+function renderTray(spawn, keep = false) {
   trayEl.classList.toggle('challenge', challenge);
   renderRound();
+  // keep : mêmes pièces qu'avant le coup, on retire celle qui est posée sans redessiner les autres
+  if (keep) {
+    tray.forEach((p, i) => {
+      if (!p) { slots[i].innerHTML = ''; slots[i].className = 'slot'; } else slots[i].classList.toggle('nofit', !fitsAnywhere(p));
+    });
+    return;
+  }
   // Toutes les lectures de taille AVANT les modifications du DOM (un seul calcul de mise en page)
   const tc = trayCellSize();
   const sw = slots[0].clientWidth, sh = slots[0].clientHeight;
@@ -215,7 +239,7 @@ function renderScore(animate) {
     if (k < 1) scoreAnim = requestAnimationFrame(step);
   };
   scoreAnim = requestAnimationFrame(step);
-  scoreEl.classList.remove('bump'); void scoreEl.offsetWidth; scoreEl.classList.add('bump');
+  replay(scoreEl, 'bump');
 }
 function renderRound() {
   const ch = CFG.challenge;
@@ -233,7 +257,7 @@ function renderCombo() {
   comboBox.classList.toggle('hot', combo >= music.accelFrom);
   gaugeFill.style.transform = `scaleX(${life})`;
   if (combo >= 1) comboEl.textContent = `${T.combo} ×${combo}`;
-  if (combo > lastCombo) { comboBox.classList.remove('up'); void comboBox.offsetWidth; comboBox.classList.add('up'); }
+  if (combo > lastCombo) replay(comboBox, 'up');
   lastCombo = combo;
   music.tempo(combo);
 }
@@ -251,7 +275,7 @@ function renderLevel(pulse) {
   levelEl.querySelector('.lv-name').textContent = Lv.name;
   levelEl.querySelector('.lv-pips').innerHTML = LEVELS.map((_, i) => `<i class="${i <= level ? 'on' : ''}"></i>`).join('');
   levelEl.style.setProperty('--lv', Lv.color || 'var(--accent)');
-  if (pulse) { levelEl.classList.remove('up'); void levelEl.offsetWidth; levelEl.classList.add('up'); }
+  if (pulse) replay(levelEl, 'up');
 }
 
 function popup(text, x, y) {
@@ -282,7 +306,7 @@ function nextToast() {
   if (q == null) { toastBusy = false; return; }
   toastBusy = true;
   toastEl.textContent = q.text;
-  toastEl.classList.remove('show'); void toastEl.offsetWidth; toastEl.classList.add('show');
+  replay(toastEl, 'show');
   setTimeout(nextToast, toastQ.length ? 560 : 850);
 }
 
@@ -343,7 +367,11 @@ function place(i, r0, c0) {
   popup('+' + res.gained + (res.funMult > 1 ? `  ×${fmtMult(res.funMult)}` : ''), m.ox + (c0 + p.w / 2) * m.pitch, m.oy + (r0 + p.h / 2) * m.pitch);
 
   paint();
-  restart.forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+  if (restart.length) {
+    restart.forEach((el) => { el.style.animation = 'none'; });
+    void boardEl.offsetWidth;
+    restart.forEach((el) => { el.style.animation = ''; });
+  }
   renderScore(true);
   renderCombo();
 
@@ -378,7 +406,7 @@ function finishTurn(lines, refill) {
     spawn = true;
     if (challenge) later(() => { toast(T.challenge, true); sfx.challenge(); buzz([30, 40, 30]); }, lines ? 700 : 300);
   }
-  renderTray(spawn);
+  renderTray(spawn, !refill);
   if (L.isGameOver(board, tray)) endGame();
   else saveGame();
 }
@@ -558,8 +586,10 @@ const drag = createDrag({
   measure, makePieceEl, colorOf, canPlace, trayCellSize,
   linesIfPlaced: (p, r, c) => L.linesIfPlaced(board, p, r, c),
   onPick: () => { sfx.pick(); buzz(HAP.pickup); },
-  onDrop: (i, t, p) => {
-    p.cells.forEach(([r, c]) => justPlaced.add((t.r + r) + ',' + (t.c + c)));
+  deviceDrag: device && device.drag,
+  onDrop: (i, t, p, settling) => {
+    // La pièce qui glisse jusqu'à sa case remplace l'animation « pop »
+    if (!settling) p.cells.forEach(([r, c]) => justPlaced.add((t.r + r) + ',' + (t.c + c)));
     place(i, t.r, t.c);
     setTimeout(() => justPlaced.clear(), 260);
   },
@@ -651,7 +681,7 @@ if (CFG.debugTools || location.port === '8080' || store.get('debug', false)) {
     return b;
   };
   window.blokko = {
-    state: () => ({ N, board, tray, score, combo, movesSinceClear, best, level, round, challenge, texture, lite: isLite(), music: music.on, musicSpeed: +music.speed.toFixed(2) }),
+    state: () => ({ N, board, tray, score, combo, movesSinceClear, best, level, round, challenge, texture, lite: isLite(), music: music.on, device: device && device.key, musicSpeed: +music.speed.toFixed(2) }),
     newGame,
     toast,
     playTime: (min) => playTime.skip(min),       // avance les compteurs de session et du jour

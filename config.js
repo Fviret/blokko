@@ -25,6 +25,20 @@ window.GAME_CONFIG = {
     snapRadius: 0.85,   // aimant : distance (en cases) à laquelle la pièce s'accroche
     stickiness: 0.62,   // la pièce garde sa case tant que le doigt reste à moins de ça
     minMovePx: 12,      // un simple tapotement (doigt quasi immobile) ne pose jamais la pièce
+    settleMs: 0,        // à la pose, la pièce glisse jusqu'à sa case pendant ce temps (0 = pose sèche)
+  },
+
+  /* ---------------------- RÈGLES PAR TÉLÉPHONE ----------------------
+   *  match : texte cherché dans la marque et le modèle du téléphone.
+   *  drag  : remplace les valeurs de `drag` ci-dessus, sur ces téléphones
+   *          seulement. Les autres ne changent pas.
+   *  (La fréquence d'écran maximale du Pixel est demandée dans MainActivity.java.)
+   * ----------------------------------------------------------------- */
+  devices: {
+    pixel: {
+      match: "\\bPixel\\b",
+      drag: { followMs: 14, scaleMs: 55, tilt: 0.5, maxTilt: 5, settleMs: 90 },
+    },
   },
 
   // Temps maximal pour préparer un nouveau lot (ms). Au-delà, le jeu construit

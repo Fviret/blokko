@@ -1,7 +1,7 @@
 // Effets de destruction : éclats sur un canevas séparé (la grille n'est jamais
 // redessinée), flash des lignes, secousse du plateau, axes de symétrie.
 // La boucle d'animation ne tourne que tant qu'il reste des éclats à l'écran.
-export function createFx({ boardEl, isLite, reduceMotion, cfg }) {
+export function createFx({ boardEl, isLite, reduceMotion, replay, cfg }) {
   const EFX = Object.assign({ particles: true, particlesPerCell: 5, maxParticles: 360, flash: true, shake: true }, cfg || {});
   const canvas = document.createElement('canvas');
   canvas.id = 'particles';
@@ -85,8 +85,7 @@ export function createFx({ boardEl, isLite, reduceMotion, cfg }) {
 
   function shake(lines) {
     if (!EFX.shake || reduceMotion() || lines < 2) return;
-    const cls = lines >= 3 ? 'shake' : 'shake-s';
-    boardEl.classList.remove('shake', 'shake-s'); void boardEl.offsetWidth; boardEl.classList.add(cls);
+    if (lines >= 3) replay(boardEl, 'shake', 'shake-s'); else replay(boardEl, 'shake-s', 'shake');
   }
 
   function flashSymmetry(axes) {

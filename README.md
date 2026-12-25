@@ -73,6 +73,7 @@ cd ~/blockblast && source ~/.nvm/nvm.sh && nvm use 20 && npm run apk
 - **2 heures de Blokko par jour** : le temps passé à l'écran sur Blokko est cumulé sur la journée (toutes les sessions comptent, le compteur repart à minuit). Un message prévient 10 min avant la fin. Une fois les 2 h atteintes (après le coup en cours, jamais pendant que tu tiens une pièce), la partie est sauvegardée et Blokko se bloque jusqu'à minuit, avec le temps restant avant son retour. Le temps du jour est rappelé dans la fenêtre de pause et dans les Réglages.
 - **Sudoku** à la place : bouton *Jouer au Sudoku* sur l'écran de fin de journée. Grilles générées au hasard avec une seule solution, 3 niveaux (Facile / Moyen / Difficile), chiffres faux en rouge, notes, chronomètre, compteur d'erreurs, grille en cours sauvegardée. Le temps passé au Sudoku ne compte pas dans les 2 h.
 - **Annuler le dernier coup** : bouton ↶ à droite du score, et sur l'écran de fin de partie. Grille, pièces, score, combo, niveau et record reviennent comme avant le coup. Une seule annulation par tour (1 tour = 1 lot de 3 pièces) ; rejouer le même coup redonne le même lot de pièces. L'annulation n'est plus possible après avoir relancé l'app.
+- **Règles par téléphone** : sur les Google Pixel, l'app demande la fréquence d'écran maximale (90/120 Hz), la pièce colle davantage au doigt et glisse jusqu'à sa case à la pose. Les autres téléphones gardent les réglages communs.
 - Pièces grisées quand elles ne rentrent nulle part
 - Record et partie en cours sauvegardés automatiquement (on reprend là où on s'est arrêté)
 - 5 thèmes, 3 styles de blocs, sons synthétisés, vibrations (Android)
@@ -93,6 +94,7 @@ Presque tout se règle dans **`config.js`**. Enregistre le fichier, puis recharg
 | Grille de départ (mode par défaut, probabilité, densités) | `startGrid` |
 | Bonus surprises (valeurs, fréquence de l'or, activer/désactiver) | `fun` |
 | Sensations du glisser (souplesse, inclinaison, aimant) | `drag` |
+| Règles propres à un téléphone (Pixel...) | `devices` |
 | Vibrations selon le nombre de lignes | `haptics` |
 | Effets de destruction | `effects` |
 | Musique (tempo, accélération, volume) | `music` |

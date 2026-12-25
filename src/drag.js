@@ -8,13 +8,13 @@
  * - un simple tapotement ne pose jamais une pièce.
  *
  * ctx : { CFG, reduceMotion, getN, getTray, isBlocked, slots, measure, makePieceEl,
- *         colorOf, canPlace, linesIfPlaced, trayCellSize, onPick, onDrop, quality }
+ *         colorOf, canPlace, linesIfPlaced, trayCellSize, onPick, onDrop, quality, deviceDrag }
  */
 export function createDrag(ctx) {
   const DRAG = Object.assign({
     followMs: 38, scaleMs: 70, tilt: 0.9, maxTilt: 7,
-    snapRadius: 0.85, stickiness: 0.62, minMovePx: 12,
-  }, ctx.CFG.drag || {});
+    snapRadius: 0.85, stickiness: 0.62, minMovePx: 12, settleMs: 0,
+  }, ctx.CFG.drag || {}, ctx.deviceDrag || {}); // règles propres au téléphone en dernier
   const layer = document.createElement('div');
   layer.id = 'drag-fx';
   document.body.appendChild(layer);
@@ -173,9 +173,18 @@ export function createDrag(ctx) {
       if (d.moved) { const { left, top } = fingerPos(d); target = findTarget(d, left, top); }
     }
     if (target) {
-      d.el.remove();
       clearPreview();
-      ctx.onDrop(d.i, target, d.p);
+      const settle = ctx.reduceMotion() ? 0 : DRAG.settleMs;
+      if (settle > 0) {
+        // Le coup est joué tout de suite ; la pièce finit seulement sa course par-dessus
+        // sa case en s'effaçant (animation gérée par la carte graphique).
+        const from = d.el.style.transform;
+        const to = `translate3d(${d.m.ox + target.c * d.m.pitch}px, ${d.m.oy + target.r * d.m.pitch}px, 0) rotate(0deg) scale(1)`;
+        const anim = d.el.animate([{ transform: from, opacity: 1 }, { transform: to, opacity: 1, offset: 0.7 }, { transform: to, opacity: 0 }],
+          { duration: settle / 0.7, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+        anim.onfinish = anim.oncancel = () => d.el.remove();
+      } else d.el.remove();
+      ctx.onDrop(d.i, target, d.p, settle > 0);
     } else {
       // Retour au plateau d'attente
       clearPreview();
